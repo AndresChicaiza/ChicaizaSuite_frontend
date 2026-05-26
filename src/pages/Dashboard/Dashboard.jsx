@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useAlertas } from '../../context/AlertasContext'
-import { reportesAPI } from '../../api/endpoints'
+import { reportesAPI, coreAPI } from '../../api/endpoints'
 import { fmt } from '../helpers.jsx'
 
 const ALL_MODULES = [
@@ -70,12 +70,14 @@ export default function Dashboard() {
   const { user } = useAuth()
   const { alertas, refresh } = useAlertas()
   const [resumen, setResumen] = useState(null)
+  const [predicciones, setPredicciones] = useState([])
   const modules = ALL_MODULES.filter(m => m.roles.includes(user?.rol))
   const esFinanciero = ['Administrador', 'Contador'].includes(user?.rol)
 
   useEffect(() => {
     if (esFinanciero) {
       reportesAPI.resumen().then(r => setResumen(r.data)).catch(() => {})
+      coreAPI.predicciones().then(r => setPredicciones(r.data)).catch(() => {})
     }
   }, [])
 
@@ -129,6 +131,69 @@ export default function Dashboard() {
               icon="🕒" title="Lotes por Vencer (≤30 días)" color="#8b5cf6" to="/productos"
               items={(a.lotes?.proximos || []).map(l => ({ nombre: l.producto, sub: `Lote: ${l.lote}`, badge: `${l.dias}d · ${l.stock} uds` }))}
             />
+          </div>
+
+          {/* ── IA Demand Prediction Panel ── */}
+          <div style={{ marginBottom: 28 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 12 }}>🔮 Predicción de Agotamiento de Demanda (IA)</div>
+            <div style={{
+              background: 'var(--bg-card)',
+              border: '1px solid rgba(99, 102, 241, 0.2)',
+              borderRadius: 12,
+              padding: '1.25rem'
+            }}>
+              {predicciones.filter(p => p.velocidad_diaria > 0 && p.dias_restantes <= 30).length === 0 ? (
+                <div style={{ textAlign: 'center', color: 'var(--text3)', fontSize: 13, padding: '1rem' }}>
+                  🔮 No se detectan productos en riesgo inminente de desabastecimiento basados en el ritmo de venta.
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
+                  {predicciones.filter(p => p.velocidad_diaria > 0 && p.dias_restantes <= 30).slice(0, 3).map((p, i) => (
+                    <div key={i} style={{
+                      background: 'var(--bg)',
+                      border: `1px solid ${p.riesgo === 'Alto' ? 'rgba(239, 68, 68, 0.25)' : 'rgba(245, 158, 11, 0.25)'}`,
+                      borderRadius: 10,
+                      padding: '1rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between'
+                    }}>
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                          <span className="tag">{p.codigo}</span>
+                          <span style={{
+                            padding: '2px 8px', borderRadius: 12, fontSize: 10, fontWeight: 700,
+                            background: p.riesgo === 'Alto' ? 'rgba(239,68,68,.15)' : 'rgba(245,158,11,.15)',
+                            color: p.riesgo === 'Alto' ? 'var(--danger)' : 'var(--warning)'
+                          }}>
+                            Riesgo {p.riesgo}
+                          </span>
+                        </div>
+                        <h4 style={{ margin: '0 0 0.25rem 0', fontSize: 14 }}>{p.nombre}</h4>
+                        <p style={{ margin: 0, fontSize: 12, color: 'var(--text3)' }}>
+                          Ventas diarias: <strong>{p.velocidad_diaria} uds/día</strong> | Stock: <strong>{p.stock}</strong>
+                        </p>
+                      </div>
+                      
+                      <div style={{ borderTop: '1px solid var(--border)', marginTop: '0.75rem', paddingTop: '0.75rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: '0.25rem' }}>
+                          <span>Agotamiento en:</span>
+                          <strong style={{ color: p.riesgo === 'Alto' ? 'var(--danger)' : 'var(--warning)' }}>
+                            {p.dias_restantes} días ({p.fecha_agotamiento})
+                          </strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                          <span>Sugerencia Reorden:</span>
+                          <strong style={{ color: 'var(--success)' }}>
+                            +{p.cantidad_sugerida_reabastecer} uds
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </>
       )}

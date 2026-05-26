@@ -4,6 +4,7 @@ import api from './axios'
 export const authAPI = {
   login: (data) => api.post('/auth/login/', data),
   me: () => api.get('/auth/me/'),
+  logout: () => api.post('/auth/logout/'),
   refresh: (data) => api.post('/auth/refresh/', data),
 }
 
@@ -21,6 +22,9 @@ const crud = (path) => ({
 export const coreAPI = {
   search: (q) => api.get('/core/search/', { params: { q } }),
   logs:   (params) => api.get('/core/logs/', { params }),
+  logsResumen: () => api.get('/core/logs/resumen/'),
+  chat: (data) => api.post('/core/ia/chat/', data),
+  predicciones: () => api.get('/core/ia/predicciones/'),
 }
 
 // ── Usuarios y Sedes ──────────────────────────────────────────────────────────
@@ -90,6 +94,7 @@ export const comprasAPI = {
   aprobar: (id) => api.post(`/compras/${id}/aprobar/`),
   rechazar: (id, data) => api.post(`/compras/${id}/rechazar/`, data),
   recibir: (id, data) => api.post(`/compras/${id}/recibir/`, data),
+  cancelar: (id) => api.post(`/compras/${id}/cancelar/`),
 }
 
 // ── Entregas / Logística ──────────────────────────────────────────────────────
@@ -116,6 +121,7 @@ export const kardexAPI = {
 export const cxcAPI = {
   ...crud('cxc'),
   registrarPago: (data) => api.post('/cxc/pagos/', data),
+  anular: (id, motivo) => api.post(`/cxc/${id}/anular/`, { motivo }),
   resumen: () => api.get('/cxc/resumen/'),
 }
 
@@ -123,6 +129,7 @@ export const cxcAPI = {
 export const cxpAPI = {
   ...crud('cxp'),
   registrarPago: (data) => api.post('/cxp/pagos/', data),
+  anular: (id, motivo) => api.post(`/cxp/${id}/anular/`, { motivo }),
   resumen: () => api.get('/cxp/resumen/'),
   porProveedor: () => api.get('/cxp/por-proveedor/'),
 }

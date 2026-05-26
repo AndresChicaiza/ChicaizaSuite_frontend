@@ -1,15 +1,18 @@
 import { useState, useEffect } from 'react'
-import { entregasAPI, bodegasAPI, productosAPI } from '../../api/endpoints'
+import { entregasAPI } from '../../api/endpoints'
 import { estadoBadge, fmtDate } from '../helpers.jsx'
+import useCacheStore from '../../store/useCacheStore'
 import toast from 'react-hot-toast'
 import Modal from '../../components/Modal'
 
 export default function Traslados() {
   const [data, setData] = useState([])
-  const [bodegas, setBodegas] = useState([])
-  const [productos, setProductos] = useState([])
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [paginationInfo, setPaginationInfo] = useState({ count: 0, next: null, previous: null })
   
+  const { bodegas, productos, fetchBodegas, fetchProductos } = useCacheStore()
+
   // Para crear
   const [modalNuevo, setModalNuevo] = useState(false)
   const [form, setForm] = useState({
@@ -28,20 +31,19 @@ export default function Traslados() {
 
   const load = async () => {
     try {
-      const [res, bRes, pRes] = await Promise.all([
-        entregasAPI.list(),
-        bodegasAPI.list(),
-        productosAPI.list()
-      ])
+      const res = await entregasAPI.list({ tipo_entrega: 'Traslado', search, page })
       const d = res.data.results || res.data
-      setData(d.filter(e => e.tipo_entrega === 'Traslado'))
-      setBodegas(bRes.data.results || bRes.data)
-      setProductos(pRes.data.results || pRes.data)
+      setData(d)
+      if (res.data.results) {
+        setPaginationInfo({ count: res.data.count, next: res.data.next, previous: res.data.previous })
+      }
+      fetchBodegas()
+      fetchProductos()
     } catch { toast.error('Error cargando traslados') }
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [page, search])
 
-  const filtered = data.filter(e => `${e.bodega_origen_nombre} ${e.bodega_destino_nombre}`.toLowerCase().includes(search.toLowerCase()))
+  const filtered = data
 
   const save = async () => {
     if (!form.bodega_origen || !form.bodega_destino) return toast.error('Bodegas son requeridas')
@@ -95,7 +97,7 @@ export default function Traslados() {
   return (
     <div className="table-wrapper">
       <div className="table-toolbar">
-        <div className="search-box"><span>🔍</span><input placeholder="Buscar por bodegas..." value={search} onChange={e=>setSearch(e.target.value)} /></div>
+        <div className="search-box"><span>🔍</span><input placeholder="Buscar por bodegas..." value={search} onChange={e=>{setSearch(e.target.value); setPage(1);}} /></div>
         <button className="btn btn-primary" onClick={()=>setModalNuevo(true)}>+ Nueva Remisión</button>
       </div>
       <table>
@@ -117,6 +119,15 @@ export default function Traslados() {
           ))}
         </tbody>
       </table>
+      {(paginationInfo.next || paginationInfo.previous) && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
+          <span style={{ fontSize: 13, color: 'var(--text3)' }}>Página {page} — {paginationInfo.count} traslados total</span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn btn-ghost" onClick={() => setPage(p => p - 1)} disabled={!paginationInfo.previous}>Anterior</button>
+            <button className="btn btn-ghost" onClick={() => setPage(p => p + 1)} disabled={!paginationInfo.next}>Siguiente</button>
+          </div>
+        </div>
+      )}
 
       {/* Modal Nueva Remisión */}
       <Modal open={modalNuevo} onClose={()=>setModalNuevo(false)} title="Nueva Remisión de Traslado"

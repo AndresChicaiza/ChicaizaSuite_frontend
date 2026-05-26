@@ -102,10 +102,15 @@ export default function Compras() {
     finally { setLoading(false) }
   }
 
-  const del = async (id) => {
-    if (!confirm('¿Eliminar esta orden de compra?')) return
-    try { await comprasAPI.delete(id); toast.success('Orden eliminada'); load() }
-    catch { toast.error('No se puede eliminar') }
+  const cancelar = async (id) => {
+    if (!confirm('¿Desea cancelar esta orden de compra?')) return
+    try {
+      await comprasAPI.cancelar(id)
+      toast.success('Orden de compra cancelada correctamente')
+      load()
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'Error al cancelar la orden')
+    }
   }
 
   const calcularTotalForm = () => {
@@ -198,8 +203,12 @@ export default function Compras() {
                   {c.estado !== 'Recibida' && c.estado !== 'Cancelada' && (
                     <button className="btn-icon" title="Recibir Orden" onClick={()=>handleOpenRecibir(c)}>🚚</button>
                   )}
-                  <button className="btn-icon" onClick={()=>openEdit(c)}>✏️</button>
-                  <button className="btn-icon" onClick={()=>del(c.id)}>🗑️</button>
+                   {c.estado !== 'Recibida' && c.estado !== 'Cancelada' && (
+                     <button className="btn-icon" onClick={()=>openEdit(c)} title="Editar">✏️</button>
+                   )}
+                   {c.estado !== 'Recibida' && c.estado !== 'Cancelada' && (
+                     <button className="btn-icon" onClick={()=>cancelar(c.id)} title="Cancelar Orden">🚫</button>
+                   )}
                 </div></td>
               </tr>
             ))}

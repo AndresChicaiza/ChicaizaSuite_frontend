@@ -5,6 +5,7 @@ import StatCard from '../../components/StatCard'
 import Pagination from '../../components/Pagination'
 import { fmt, fmtDate } from '../helpers.jsx'
 import toast from 'react-hot-toast'
+import NotaCreditoModal from '../../components/NotaCreditoModal'
 
 const ESTADO_STYLE = {
     Borrador: { bg: 'rgba(107,114,128,.15)', color: '#6b7280' },
@@ -34,6 +35,8 @@ export default function Facturas() {
     const [paginationInfo, setPaginationInfo] = useState({ count: 0, next: null, previous: null })
     const [filtroEstado, setFiltroEstado] = useState('')
     const [loading, setLoading] = useState(false)
+    const [selectedFactura, setSelectedFactura] = useState(null)
+    const [showNCModal, setShowNCModal] = useState(false)
     const navigate = useNavigate()
 
     const load = async () => {
@@ -180,9 +183,13 @@ export default function Facturas() {
                                                 <button className="btn-icon" title="Marcar como Pagada"
                                                     onClick={() => pagar(f.id)}>💰</button>
                                             )}
-                                            {f.estado !== 'Anulada' && f.estado !== 'Pagada' && (
-                                                <button className="btn-icon" title="Anular"
+                                            {f.estado === 'Borrador' && (
+                                                <button className="btn-icon" title="Anular Borrador"
                                                     onClick={() => anular(f.id)}>🚫</button>
+                                            )}
+                                            {f.estado !== 'Anulada' && f.estado !== 'Borrador' && (
+                                                <button className="btn-icon" title="Nota de Crédito / Anular"
+                                                    onClick={() => { setSelectedFactura(f); setShowNCModal(true); }}>📝</button>
                                             )}
                                         </div>
                                     </td>
@@ -200,6 +207,13 @@ export default function Facturas() {
                     onPageChange={setPage}
                 />
             </div>
+
+            <NotaCreditoModal 
+                open={showNCModal} 
+                onClose={() => { setShowNCModal(false); setSelectedFactura(null); }} 
+                factura={selectedFactura}
+                onSuccess={load}
+            />
         </div>
     )
 }

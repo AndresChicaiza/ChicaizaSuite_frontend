@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import { reportesAPI } from '../../api/endpoints'
+import { reportesAPI, coreAPI, notasCreditoAPI } from '../../api/endpoints'
 import StatCard from '../../components/StatCard'
-import { fmt } from '../helpers.jsx'
+import { fmt, fmtDate } from '../helpers.jsx'
 import toast from 'react-hot-toast'
 
 const SectionTitle = ({ children }) => (
@@ -52,15 +52,25 @@ const FlujoCajaCard = ({ label, cobrar, pagar, color }) => (
 export default function Reportes() {
   const [data, setData]     = useState(null)
   const [flujo, setFlujo]   = useState(null)
+  const [predicciones, setPredicciones] = useState([])
+  const [notasCredito, setNotasCredito] = useState([])
+  const [ncSearch, setNcSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [tab, setTab]       = useState('general')
 
   const load = async () => {
     setLoading(true)
     try {
-      const [r, f] = await Promise.all([reportesAPI.resumen(), reportesAPI.flujoCaja()])
+      const [r, f, p, nc] = await Promise.all([
+        reportesAPI.resumen(),
+        reportesAPI.flujoCaja(),
+        coreAPI.predicciones(),
+        notasCreditoAPI.list()
+      ])
       setData(r.data)
       setFlujo(f.data)
+      setPredicciones(p.data)
+      setNotasCredito(nc.data.results || nc.data)
     } catch { toast.error('Error cargando reportes') }
     finally { setLoading(false) }
   }
@@ -92,6 +102,8 @@ export default function Reportes() {
       <div style={{ display: 'flex', gap: 4, marginBottom: 20, background: 'var(--bg-card)', borderRadius: 8, padding: 4, width: 'fit-content', border: '1px solid var(--border)' }}>
         <button style={tabStyle('general')} onClick={() => setTab('general')}>📦 General</button>
         <button style={tabStyle('flujo')} onClick={() => setTab('flujo')}>💰 Flujo de Caja</button>
+        <button style={tabStyle('predicciones')} onClick={() => setTab('predicciones')}>🔮 Demanda IA</button>
+        <button style={tabStyle('notas_credito')} onClick={() => setTab('notas_credito')}>📝 Notas de Crédito</button>
       </div>
 
       {tab === 'general' && (
@@ -235,6 +247,181 @@ export default function Reportes() {
                 </table>
               }
             </div>
+          </div>
+        </>
+      )}
+
+      {tab === 'predicciones' && (
+        <>
+          <div style={{
+            background: 'rgba(99,102,241,.06)',
+            border: '1px solid rgba(99,102,241,.2)',
+            borderRadius: 12, padding: '20px 24px', marginBottom: 24
+          }}>
+            <h3 style={{ margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>🔮</span> Motor de Predicción y Análisis de Demanda IA
+            </h3>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--text2)', lineHeight: 1.5 }}>
+              Este módulo utiliza algoritmos estadísticos locales para analizar la velocidad de ventas de los últimos 30 días,
+              calculando la tasa de consumo diaria. A partir de allí, proyecta la fecha estimada de agotamiento de stock
+              y calcula automáticamente la cantidad óptima a comprar (Cantidad de Reorden) para evitar pérdidas por quiebres de inventario.
+            </p>
+          </div>
+
+          <div className="table-wrapper">
+            <h4 style={{ margin: '0 0 1rem 0', color: 'var(--text2)' }}>📦 Proyecciones de Inventario y Abastecimiento</h4>
+            <table>
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th>Categoría</th>
+                  <th>Stock Actual</th>
+                  <th>Velocidad (Ventas/Día)</th>
+                  <th>Días Restantes</th>
+                  <th>Fecha Agotamiento</th>
+                  <th>Riesgo</th>
+                  <th>Sugerencia Recompra</th>
+                </tr>
+              </thead>
+              <tbody>
+                {predicciones.length === 0 ? (
+                  <tr><td colSpan="8" style={{ textAlign: 'center', padding: '3rem' }}>No hay suficientes datos de ventas recientes para proyectar demanda.</td></tr>
+                ) : (
+                  predicciones.map((p, idx) => {
+                    const badgeColor = p.riesgo === 'Alto' ? 'var(--danger)' : p.riesgo === 'Medio' ? 'var(--warning)' : 'var(--success)'
+                    const badgeBg = p.riesgo === 'Alto' ? 'rgba(239,68,68,.15)' : p.riesgo === 'Medio' ? 'rgba(245,158,11,.15)' : 'rgba(16,185,129,.15)'
+                    
+                    return (
+                      <tr key={idx}>
+                        <td>
+                          <strong>{p.nombre}</strong>
+                          <div style={{ fontSize: 10, color: 'var(--text3)' }}>Código: {p.codigo}</div>
+                        </td>
+                        <td style={{ color: 'var(--text2)', fontSize: 12 }}>{p.categoria}</td>
+                        <td>
+                          <strong style={{ color: p.stock <= (p.stock_minimo || 0) ? 'var(--danger)' : 'var(--text1)' }}>
+                            {p.stock}
+                          </strong>
+                          <div style={{ fontSize: 10, color: 'var(--text3)' }}>Mínimo: {p.stock_minimo || 0}</div>
+                        </td>
+                        <td><strong>{p.velocidad_diaria}</strong> uds/día</td>
+                        <td>
+                          {p.velocidad_diaria > 0 ? (
+                            <strong style={{ color: badgeColor }}>{p.dias_restantes} días</strong>
+                          ) : (
+                            <span style={{ color: 'var(--text3)' }}>Estable (sin consumo)</span>
+                          )}
+                        </td>
+                        <td>
+                          {p.velocidad_diaria > 0 ? (
+                            <span>{p.fecha_agotamiento}</span>
+                          ) : (
+                            <span style={{ color: 'var(--text3)' }}>—</span>
+                          )}
+                        </td>
+                        <td>
+                          <span style={{
+                            padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700,
+                            background: badgeBg, color: badgeColor
+                          }}>
+                            {p.riesgo}
+                          </span>
+                        </td>
+                        <td>
+                          {p.cantidad_sugerida_reabastecer > 0 ? (
+                            <strong style={{ color: 'var(--success)' }}>+{p.cantidad_sugerida_reabastecer} uds</strong>
+                          ) : (
+                            <span style={{ color: 'var(--text3)' }}>Stock óptimo</span>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {tab === 'notas_credito' && (
+        <>
+          {/* Stats de Notas de Crédito */}
+          <div className="stats-grid" style={{ marginBottom: 20 }}>
+            <StatCard
+              icon="📝"
+              label="Total NC Emitidas"
+              value={notasCredito.length}
+              color="var(--indigo)"
+              iconBg="rgba(99,102,241,.1)"
+            />
+            <StatCard
+              icon="💰"
+              label="Monto Total NC"
+              value={fmt(notasCredito.reduce((acc, curr) => acc + parseFloat(curr.monto || 0), 0))}
+              color="var(--danger)"
+              iconBg="rgba(239,68,68,.1)"
+            />
+          </div>
+
+          <div className="table-wrapper">
+            <div className="table-toolbar" style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: '1rem' }}>
+              <div className="search-box">
+                <span style={{ opacity: 0.5 }}>🔍</span>
+                <input
+                  placeholder="Buscar por factura, motivo, notas..."
+                  value={ncSearch}
+                  onChange={e => setNcSearch(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>ID / Folio NC</th>
+                  <th>Factura Relacionada</th>
+                  <th>Motivo</th>
+                  <th>Monto Revertido</th>
+                  <th>Notas / Comentario</th>
+                </tr>
+              </thead>
+              <tbody>
+                {notasCredito.filter(nc => 
+                  `${nc.id} ${nc.factura_numero} ${nc.motivo} ${nc.notas || ''}`.toLowerCase().includes(ncSearch.toLowerCase())
+                ).length === 0 ? (
+                  <tr>
+                    <td colSpan="6" style={{ textAlign: 'center', padding: '3rem', color: 'var(--text3)' }}>
+                      No hay Notas de Crédito registradas
+                    </td>
+                  </tr>
+                ) : (
+                  notasCredito.filter(nc => 
+                    `${nc.id} ${nc.factura_numero} ${nc.motivo} ${nc.notas || ''}`.toLowerCase().includes(ncSearch.toLowerCase())
+                  ).map((nc, idx) => (
+                    <tr key={idx}>
+                      <td>{fmtDate(nc.fecha, true)}</td>
+                      <td><span className="tag">NC-{String(nc.id).padStart(4, '0')}</span></td>
+                      <td>
+                        <strong>Factura #{nc.factura_numero || nc.factura}</strong>
+                      </td>
+                      <td>
+                        <span style={{
+                          padding: '2px 8px', borderRadius: 4, fontSize: 10, fontWeight: 700,
+                          background: nc.motivo === 'DESCUENTO' ? 'rgba(59,130,246,.15)' : 'rgba(239,68,68,.15)',
+                          color: nc.motivo === 'DESCUENTO' ? 'var(--accent)' : 'var(--danger)'
+                        }}>
+                          {nc.motivo}
+                        </span>
+                      </td>
+                      <td><strong style={{ color: 'var(--danger)' }}>{fmt(nc.monto)}</strong></td>
+                      <td style={{ fontSize: 12, color: 'var(--text2)' }}>{nc.notas || 'Sin comentarios'}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </>
       )}

@@ -38,10 +38,16 @@ export function AuthProvider({ children }) {
     return r.data
   }
 
-  const logout = () => {
-    localStorage.removeItem('access_token')
-    localStorage.removeItem('refresh_token')
-    setUser(null)
+  const logout = async () => {
+    try {
+      await authAPI.logout()
+    } catch (e) {
+      console.error("Logout failed on server:", e)
+    } finally {
+      localStorage.removeItem('access_token')
+      localStorage.removeItem('refresh_token')
+      setUser(null)
+    }
   }
 
   // Helpers de permisos

@@ -145,10 +145,16 @@ export default function CXP() {
     } finally { setLoading(false) }
   }
 
-  const del = async (id) => {
-    if (!confirm('¿Eliminar esta cuenta?')) return
-    try { await cxpAPI.delete(id); toast.success('Eliminada'); load() }
-    catch { toast.error('No se puede eliminar') }
+  const anular = async (id) => {
+    const motivo = prompt('Motivo de anulación:')
+    if (!motivo) return
+    try {
+      await cxpAPI.anular(id, motivo)
+      toast.success('Cuenta por pagar anulada')
+      load()
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'Error al anular')
+    }
   }
 
   const exportarPDF = async () => {
@@ -276,8 +282,12 @@ export default function CXP() {
                     {c.estado !== 'Pagada' && c.estado !== 'Anulada' && (
                       <button className="btn-icon" onClick={() => abrirPago(c)} title="Registrar pago">💵</button>
                     )}
-                    <button className="btn-icon" onClick={() => openEdit(c)}>✏️</button>
-                    <button className="btn-icon" onClick={() => del(c.id)}>🗑️</button>
+                    {c.estado !== 'Anulada' && (
+                      <button className="btn-icon" onClick={() => openEdit(c)} title="Editar">✏️</button>
+                    )}
+                    {c.estado !== 'Anulada' && (
+                      <button className="btn-icon" onClick={() => anular(c.id)} title="Anular Cuenta">🚫</button>
+                    )}
                   </div></td>
                 </tr>
               ))

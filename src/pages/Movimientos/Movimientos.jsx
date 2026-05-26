@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { movimientosAPI, productosAPI, bodegasAPI } from '../../api/endpoints'
+import { movimientosAPI, productosAPI } from '../../api/endpoints'
+import useCacheStore from '../../store/useCacheStore'
 import StatCard from '../../components/StatCard'
 import Modal from '../../components/Modal'
 import { fmtDate } from '../helpers.jsx'
@@ -8,28 +9,30 @@ import toast from 'react-hot-toast'
 const empty = { producto:'', bodega:'', tipo:'Entrada', cantidad:1, referencia:'', observacion:'', numero_lote:'', fecha_vencimiento:'' }
 
 export default function Movimientos() {
-  const [data, setData]         = useState([])
-  const [productos, setProductos] = useState([])
-  const [bodegas, setBodegas]     = useState([])
-  const [search, setSearch]       = useState('')
-  const [modal, setModal]       = useState(false)
-  const [form, setForm]         = useState(empty)
-  const [loading, setLoading]   = useState(false)
-  const [lotes, setLotes]       = useState([])
+  const [data, setData] = useState([])
+  const [search, setSearch] = useState('')
+  const [modal, setModal] = useState(false)
+  const [form, setForm] = useState(empty)
+  const [loading, setLoading] = useState(false)
+  const [lotes, setLotes] = useState([])
+  
+  const [page, setPage] = useState(1)
+  const [paginationInfo, setPaginationInfo] = useState({ count: 0, next: null, previous: null })
+  
+  const { bodegas, productos, fetchBodegas, fetchProductos } = useCacheStore()
 
   const load = async () => {
     try {
-      const [m, p, b] = await Promise.all([
-        movimientosAPI.list(), 
-        productosAPI.list(),
-        bodegasAPI.list()
-      ])
+      const m = await movimientosAPI.list({ search, page })
       setData(m.data.results || m.data)
-      setProductos(p.data.results || p.data)
-      setBodegas(b.data.results || b.data)
+      if (m.data.results) {
+        setPaginationInfo({ count: m.data.count, next: m.data.next, previous: m.data.previous })
+      }
+      fetchBodegas()
+      fetchProductos()
     } catch { toast.error('Error cargando datos') }
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [page, search])
 
   const selectedProduct = productos.find(p => p.id == form.producto)
 
@@ -41,10 +44,13 @@ export default function Movimientos() {
     }
   }, [form.producto, form.tipo, selectedProduct])
 
-  const filtered = data.filter(m => `${m.producto_nombre} ${m.bodega_nombre} ${m.tipo} ${m.referencia}`.toLowerCase().includes(search.toLowerCase()))
+  const filtered = data // Backend maneja la búsqueda
 
   const save = async () => {
-    if (!form.producto || !form.bodega || !form.cantidad) { toast.error('Producto, Bodega y cantidad son requeridos'); return }
+    if (!form.producto || !form.bodega || !form.cantidad) { 
+      toast.error('Producto, Bodega y cantidad son requeridos')
+      return 
+    }
     setLoading(true)
     try {
       await movimientosAPI.create(form)
@@ -70,11 +76,11 @@ export default function Movimientos() {
         <StatCard icon="📥" label="Entradas" value={data.filter(m=>m.tipo==='Entrada').length} color="var(--success)" iconBg="rgba(16,185,129,.1)" />
         <StatCard icon="📤" label="Salidas" value={data.filter(m=>m.tipo==='Salida').length} color="var(--danger)" iconBg="rgba(239,68,68,.1)" />
         <StatCard icon="🔄" label="Ajustes" value={data.filter(m=>m.tipo==='Ajuste').length} color="var(--warning)" iconBg="rgba(245,158,11,.1)" />
-        <StatCard icon="📊" label="Total" value={data.length} iconBg="rgba(99,102,241,.1)" />
+        <StatCard icon="📊" label="Total" value={paginationInfo.count || data.length} iconBg="rgba(99,102,241,.1)" />
       </div>
       <div className="table-wrapper">
         <div className="table-toolbar">
-          <div className="search-box"><span>🔍</span><input placeholder="Buscar movimiento..." value={search} onChange={e=>setSearch(e.target.value)} /></div>
+          <div className="search-box"><span>🔍</span><input placeholder="Buscar movimiento..." value={search} onChange={e=>{setSearch(e.target.value); setPage(1);}} /></div>
         </div>
         <table>
           <thead><tr><th>Fecha</th><th>Producto</th><th>Bodega</th><th>Tipo</th><th>Cantidad</th><th>Referencia</th></tr></thead>
@@ -97,6 +103,15 @@ export default function Movimientos() {
             ))}
           </tbody>
         </table>
+        {(paginationInfo.next || paginationInfo.previous) && (
+          <div className="pagination" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
+            <span style={{ fontSize: 13, color: 'var(--text3)' }}>Mostrando página {page}</span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn btn-ghost" onClick={() => setPage(p => p - 1)} disabled={!paginationInfo.previous}>Anterior</button>
+              <button className="btn btn-ghost" onClick={() => setPage(p => p + 1)} disabled={!paginationInfo.next}>Siguiente</button>
+            </div>
+          </div>
+        )}
       </div>
       <Modal open={modal} onClose={()=>setModal(false)} title="Nuevo Movimiento"
         footer={<><button className="btn btn-ghost" onClick={()=>setModal(false)}>Cancelar</button><button className="btn btn-primary" onClick={save} disabled={loading}>{loading?'Guardando...':'Registrar'}</button></>}>
@@ -108,11 +123,12 @@ export default function Movimientos() {
               {productos.map(p=><option key={p.id} value={p.id}>{p.nombre} (Stock: {p.stock})</option>)}
             </select>
           </div>
-          <div className="form-group"><label>Bodega</label>
+          <div className="form-group"><label>Bodega <span style={{color:'var(--danger)'}}>*</span></label>
             <select className="form-control" value={form.bodega} onChange={e=>setForm({...form,bodega:e.target.value})}>
-              <option value="">Seleccionar...</option>
-              {bodegas.map(b=><option key={b.id} value={b.id}>{b.nombre} ({b.ciudad})</option>)}
+              <option value="">-- Selecciona una bodega --</option>
+              {bodegas.map(b=><option key={b.id} value={b.id}>{b.nombre} ({b.codigo})</option>)}
             </select>
+            {!form.bodega && <small style={{color:'var(--danger)', marginTop:4, display:'block'}}>⚠️ La bodega es requerida para registrar el movimiento</small>}
           </div>
         </div>
         <div className="form-row">

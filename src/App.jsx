@@ -31,6 +31,7 @@ import Empleados from './pages/Empleados/Empleados'
 import Facturas from './pages/Facturacion/Facturas'
 import NuevaFactura from './pages/Facturacion/NuevaFactura'
 import VistaFactura from './pages/Facturacion/VistaFactura'
+import ChatbotIA from './pages/IA/ChatbotIA'
 
 // ── Layout ────────────────────────────────────────────────────────────────────
 function Layout() {
@@ -71,6 +72,7 @@ export default function App() {
           <Route element={<Layout />}>
 
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/ia-chat" element={<ChatbotIA />} />
 
             {/* Clientes */}
             <Route element={<RoleRoute roles={['Administrador', 'Contador', 'Vendedor']} />}>

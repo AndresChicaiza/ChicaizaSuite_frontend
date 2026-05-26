@@ -9,6 +9,7 @@ const MENU = [
     section: 'PRINCIPAL',
     items: [
       { path: '/dashboard', icon: '📊', label: 'Dashboard', roles: 'ALL' },
+      { path: '/ia-chat',   icon: '🤖', label: 'Chatbot IA', roles: 'ALL' },
     ]
   },
   {
