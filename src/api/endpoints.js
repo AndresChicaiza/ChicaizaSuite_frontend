@@ -74,6 +74,10 @@ export const facturasAPI = {
   anular: (id, motivo) => api.post(`/facturas/${id}/anular/`, { motivo }),
   pagar: (id) => api.post(`/facturas/${id}/pagar/`),
 
+  // DIAN — Facturación Electrónica
+  emitirDian: (id) => api.post(`/facturas/${id}/emitir-dian/`),
+  estadoDian: (id) => api.get(`/facturas/${id}/estado-dian/`),
+
   // PDF — respuesta blob
   pdf: (id) => api.get(`/facturas/${id}/pdf/`, { responseType: 'blob' }),
 
@@ -123,6 +127,7 @@ export const cxcAPI = {
   registrarPago: (data) => api.post('/cxc/pagos/', data),
   anular: (id, motivo) => api.post(`/cxc/${id}/anular/`, { motivo }),
   resumen: () => api.get('/cxc/resumen/'),
+  exogena1008: () => api.get('/cxc/exogena/1008/', { responseType: 'blob' }),
 }
 
 // ── CXP ───────────────────────────────────────────────────────────────────────
@@ -132,6 +137,7 @@ export const cxpAPI = {
   anular: (id, motivo) => api.post(`/cxp/${id}/anular/`, { motivo }),
   resumen: () => api.get('/cxp/resumen/'),
   porProveedor: () => api.get('/cxp/por-proveedor/'),
+  exogena1009: () => api.get('/cxp/exogena/1009/', { responseType: 'blob' }),
 }
 
 // ── Empleados (RRHH) ─────────────────────────────────────────────────────────

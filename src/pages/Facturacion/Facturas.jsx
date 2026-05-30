@@ -97,6 +97,36 @@ export default function Facturas() {
         }
     }
 
+    const emitirDian = async (id) => {
+        if (!confirm('¿Enviar esta factura a la DIAN? Se generará el CUFE y código QR.')) return
+        try {
+            toast.loading('Enviando a la DIAN...', { id: 'dian' })
+            const r = await facturasAPI.emitirDian(id)
+            if (r.data.exito) {
+                toast.success(`✅ Factura aceptada por la DIAN\nCUFE: ${r.data.cufe?.substring(0, 20)}...`, { id: 'dian', duration: 5000 })
+            } else {
+                toast.error(r.data.mensajes?.join(', ') || 'Error DIAN', { id: 'dian' })
+            }
+            load()
+        } catch (e) {
+            toast.error(e.response?.data?.error || 'Error al enviar a la DIAN', { id: 'dian' })
+        }
+    }
+
+    const consultarEstadoDian = async (id) => {
+        try {
+            const r = await facturasAPI.estadoDian(id)
+            const d = r.data
+            if (d.tiene_cufe) {
+                toast.success(`Estado DIAN: ${d.estado}\nCUFE: ${d.cufe?.substring(0, 25)}...`, { duration: 6000 })
+            } else {
+                toast('Esta factura aún no ha sido enviada a la DIAN', { icon: 'ℹ️' })
+            }
+        } catch {
+            toast.error('Error consultando estado DIAN')
+        }
+    }
+
     return (
         <div>
             <div className="page-header">
@@ -145,12 +175,12 @@ export default function Facturas() {
                         <tr>
                             <th>Número</th><th>Fecha</th><th>Cliente</th>
                             <th>Subtotal</th><th>IVA</th><th>Retenciones</th>
-                            <th>Total a Pagar</th><th>Condición</th><th>Estado</th><th>Acciones</th>
+                            <th>Total a Pagar</th><th>Condición</th><th>Estado</th><th>DIAN</th><th>Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filtered.length === 0
-                            ? <tr><td colSpan={10}><div className="empty-state">
+                            ? <tr><td colSpan={11}><div className="empty-state">
                                 <div className="empty-icon">🧾</div>
                                 <p>No hay facturas</p>
                                 <button className="btn btn-primary" onClick={() => navigate('/facturas/nueva')}>
@@ -173,6 +203,30 @@ export default function Facturas() {
                                     <td><strong style={{ color: 'var(--success)' }}>{fmt(f.total_a_pagar)}</strong></td>
                                     <td style={{ fontSize: 12, color: 'var(--text2)' }}>{f.condicion_pago?.replace('_dias', ' días')}</td>
                                     <td><Badge estado={f.estado} /></td>
+                                    <td>
+                                        {f.cufe ? (
+                                            <span style={{
+                                                padding: '2px 8px', borderRadius: 20, fontSize: 10,
+                                                fontWeight: 700, background: 'rgba(16,185,129,.15)',
+                                                color: '#10b981', cursor: 'pointer',
+                                            }}
+                                            title={`CUFE: ${f.cufe}`}
+                                            onClick={() => consultarEstadoDian(f.id)}
+                                            >
+                                                ✅ DIAN
+                                            </span>
+                                        ) : (
+                                            (f.estado === 'Emitida' || f.estado === 'Pagada') ? (
+                                                <button className="btn-icon" title="Emitir a la DIAN"
+                                                    onClick={() => emitirDian(f.id)}
+                                                    style={{ fontSize: 11, color: 'var(--accent)' }}>
+                                                    🏛️ Enviar
+                                                </button>
+                                            ) : (
+                                                <span style={{ fontSize: 10, color: 'var(--text3)' }}>—</span>
+                                            )
+                                        )}
+                                    </td>
                                     <td>
                                         <div className="actions">
                                             <button className="btn-icon" title="Ver / Editar"

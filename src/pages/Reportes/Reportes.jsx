@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { reportesAPI, coreAPI, notasCreditoAPI } from '../../api/endpoints'
+import { reportesAPI, coreAPI, notasCreditoAPI, cxcAPI, cxpAPI } from '../../api/endpoints'
 import StatCard from '../../components/StatCard'
 import { fmt, fmtDate } from '../helpers.jsx'
 import toast from 'react-hot-toast'
@@ -104,6 +104,7 @@ export default function Reportes() {
         <button style={tabStyle('flujo')} onClick={() => setTab('flujo')}>💰 Flujo de Caja</button>
         <button style={tabStyle('predicciones')} onClick={() => setTab('predicciones')}>🔮 Demanda IA</button>
         <button style={tabStyle('notas_credito')} onClick={() => setTab('notas_credito')}>📝 Notas de Crédito</button>
+        <button style={tabStyle('exogena')} onClick={() => setTab('exogena')}>🏛️ Exógena DIAN</button>
       </div>
 
       {tab === 'general' && (
@@ -422,6 +423,91 @@ export default function Reportes() {
                 )}
               </tbody>
             </table>
+          </div>
+        </>
+      )}
+
+      {tab === 'exogena' && (
+        <>
+          <div style={{
+            background: 'rgba(99,102,241,.06)',
+            border: '1px solid rgba(99,102,241,.2)',
+            borderRadius: 12, padding: '20px 24px', marginBottom: 24
+          }}>
+            <h3 style={{ margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>🏛️</span> Información Exógena — DIAN Colombia
+            </h3>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--text2)', lineHeight: 1.5 }}>
+              Genera los archivos Excel con la estructura exacta de los formatos exigidos por la DIAN para la
+              presentación anual de Información Exógena. Los archivos cumplen con las columnas del prevalidador
+              tributario: Tipo Doc, NIT, DV, Nombres, Apellidos, Razón Social, Dirección, Código Dpto/Mun, País y Saldo.
+            </p>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+            {/* Formato 1008 */}
+            <div className="card" style={{ padding: 24 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+                <span style={{ fontSize: 28 }}>📥</span>
+                <div>
+                  <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text1)' }}>Formato 1008</div>
+                  <div style={{ fontSize: 12, color: 'var(--text3)' }}>Cuentas por Cobrar (CXC)</div>
+                </div>
+              </div>
+              <p style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 16, lineHeight: 1.5 }}>
+                Saldos de cuentas por cobrar a clientes a 31 de diciembre, agrupados por NIT.
+                Concepto contable: <strong>1315 — Cuentas por cobrar a clientes nacionales</strong>.
+              </p>
+              <button className="btn btn-primary" style={{ width: '100%' }} onClick={async () => {
+                try {
+                  toast.loading('Generando Formato 1008...', { id: 'exo1008' })
+                  const r = await cxcAPI.exogena1008()
+                  const url = window.URL.createObjectURL(new Blob([r.data]))
+                  const link = document.createElement('a'); link.href = url
+                  link.setAttribute('download', 'formato_1008_cxc_exogena.xlsx')
+                  document.body.appendChild(link); link.click()
+                  toast.success('Formato 1008 descargado exitosamente', { id: 'exo1008' })
+                } catch { toast.error('Error al generar Formato 1008', { id: 'exo1008' }) }
+              }}>📥 Descargar Formato 1008 (Excel)</button>
+            </div>
+
+            {/* Formato 1009 */}
+            <div className="card" style={{ padding: 24 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+                <span style={{ fontSize: 28 }}>📤</span>
+                <div>
+                  <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text1)' }}>Formato 1009</div>
+                  <div style={{ fontSize: 12, color: 'var(--text3)' }}>Cuentas por Pagar (CXP)</div>
+                </div>
+              </div>
+              <p style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 16, lineHeight: 1.5 }}>
+                Saldos de cuentas por pagar a proveedores a 31 de diciembre, agrupados por NIT.
+                Concepto contable: <strong>2205 — Proveedores nacionales</strong>.
+              </p>
+              <button className="btn btn-primary" style={{ width: '100%' }} onClick={async () => {
+                try {
+                  toast.loading('Generando Formato 1009...', { id: 'exo1009' })
+                  const r = await cxpAPI.exogena1009()
+                  const url = window.URL.createObjectURL(new Blob([r.data]))
+                  const link = document.createElement('a'); link.href = url
+                  link.setAttribute('download', 'formato_1009_cxp_exogena.xlsx')
+                  document.body.appendChild(link); link.click()
+                  toast.success('Formato 1009 descargado exitosamente', { id: 'exo1009' })
+                } catch { toast.error('Error al generar Formato 1009', { id: 'exo1009' }) }
+              }}>📤 Descargar Formato 1009 (Excel)</button>
+            </div>
+          </div>
+
+          {/* Info legal */}
+          <div style={{
+            marginTop: 20, padding: '14px 20px', borderRadius: 10,
+            background: 'rgba(245,158,11,.06)', border: '1px solid rgba(245,158,11,.2)',
+            fontSize: 12, color: 'var(--text2)', lineHeight: 1.5
+          }}>
+            <strong style={{ color: 'var(--warning)' }}>⚠️ Nota Importante:</strong> Los archivos generados
+            deben ser validados con el <strong>Prevalidador Tributario</strong> oficial descargable desde
+            la página de la DIAN (<em>www.dian.gov.co</em>) antes de su presentación formal.
+            Esta herramienta genera la estructura base pero los datos deben ser revisados por el contador.
           </div>
         </>
       )}
