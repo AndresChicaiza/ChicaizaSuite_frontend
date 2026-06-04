@@ -1,160 +1,88 @@
-import { Routes, Route, Navigate, Outlet } from 'react-router-dom'
-import { AuthProvider, useAuth } from './context/AuthContext'
-import { AlertasProvider } from './context/AlertasContext'
-import Sidebar from './components/Sidebar'
+import React from 'react';
+import { Routes, Route, Outlet } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 
-// Páginas existentes
-import Login from './pages/Login'
-import Dashboard from './pages/Dashboard/Dashboard'
-import Usuarios from './pages/Usuarios/Usuarios'
-import LogsActividad from './pages/Usuarios/LogsActividad'
-import Clientes from './pages/Clientes/Clientes'
-import Proveedores from './pages/Proveedores/Proveedores'
-import Productos from './pages/Productos/Productos'
-import Bodegas from './pages/Bodegas/Bodegas'
-import Movimientos from './pages/Movimientos/Movimientos'
-import Kardex from './pages/Kardex/Kardex'
-import Compras from './pages/Compras/Compras'
-import Entregas from './pages/Entregas/Entregas'
+// Componentes Core
+import ProtectedRoute from './components/ProtectedRoute';
+import Sidebar from './components/Sidebar';
+import TopNavbar from './components/TopNavbar';
 
-// Producción
-import Recetas from './pages/Produccion/Recetas'
-import OrdenesProduccion from './pages/Produccion/Ordenes'
-import CXC from './pages/CXC/CXC'
-import CXP from './pages/CXP/CXP'
-import Reportes from './pages/Reportes/Reportes'
-import Configuracion from './pages/Configuracion/Configuracion'
-import Nomina from './pages/Nomina/Nomina'
-import Empleados from './pages/Empleados/Empleados'
+// Páginas
+import Login from './pages/Login';
+import Dashboard from './pages/Dashboard';
+import Mensajeria from './pages/Mensajeria';
+import MiTablero from './pages/MiTablero';
+import POS from './pages/POS';
+import Productos from './pages/Productos';
+import Facturas from './pages/Facturas';
+import Etiquetas from './pages/Etiquetas';
+import Reportes from './pages/Reportes';
+import Configuracion from './pages/Configuracion';
+import Clientes from './pages/Clientes';
+import Cartera from './pages/Cartera';
+import Inventario from './pages/Inventario';
 
-// ✅ Nuevas páginas de facturación
-import Facturas from './pages/Facturacion/Facturas'
-import NuevaFactura from './pages/Facturacion/NuevaFactura'
-import VistaFactura from './pages/Facturacion/VistaFactura'
-import ChatbotIA from './pages/IA/ChatbotIA'
+// Nuevas Páginas Odoo
+import SuSesion from './pages/SuSesion';
+import FacturasCliente from './pages/FacturasCliente';
+import VentasPorTienda from './pages/VentasPorTienda';
+import TodasLasOperaciones from './pages/TodasLasOperaciones';
+import Compras from './pages/Compras';
+import './index.css';
 
-// ── Layout ────────────────────────────────────────────────────────────────────
-function Layout() {
+const queryClient = new QueryClient();
+
+// Layout envolvente para las rutas autenticadas (Navbar y Sidebar)
+const MainLayout = () => (
+  <div className="layout">
+    <TopNavbar />
+    <div className="layout-body">
+      <Sidebar />
+      <main className="main-content">
+        <Outlet />
+      </main>
+    </div>
+  </div>
+);
+
+function App() {
   return (
-    <AlertasProvider>
-      <div className="app-layout">
-        <Sidebar />
-        <main className="main-content">
-          <Outlet />
-        </main>
-      </div>
-    </AlertasProvider>
-  )
-}
-
-function PrivateRoute() {
-  const { user, loading } = useAuth()
-  if (loading) return <div className="loading-screen">Cargando...</div>
-  return user ? <Outlet /> : <Navigate to="/login" replace />
-}
-
-function RoleRoute({ roles }) {
-  const { user } = useAuth()
-  if (!user) return <Navigate to="/login" replace />
-  if (!roles.includes(user.rol)) return <Navigate to="/dashboard" replace />
-  return <Outlet />
-}
-
-// ── App ───────────────────────────────────────────────────────────────────────
-export default function App() {
-  return (
-    <AuthProvider>
+    <QueryClientProvider client={queryClient}>
       <Routes>
-
+        {/* Rutas Públicas */}
         <Route path="/login" element={<Login />} />
 
-        <Route element={<PrivateRoute />}>
-          <Route element={<Layout />}>
-
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/ia-chat" element={<ChatbotIA />} />
-
-            {/* Clientes */}
-            <Route element={<RoleRoute roles={['Administrador', 'Contador', 'Vendedor']} />}>
-              <Route path="/clientes" element={<Clientes />} />
-            </Route>
-
-            {/* ✅ Facturación — Vendedor, Contador y Admin */}
-            <Route element={<RoleRoute roles={['Administrador', 'Contador', 'Vendedor']} />}>
-              <Route path="/facturas" element={<Facturas />} />
-              <Route path="/facturas/nueva" element={<NuevaFactura />} />
-              <Route path="/facturas/:id" element={<VistaFactura />} />
-              <Route path="/facturas/:id/editar" element={<NuevaFactura />} />
-            </Route>
-
-            {/* Finanzas (CXC, CXP, Reportes) — solo Contador y Admin */}
-            <Route element={<RoleRoute roles={['Administrador', 'Contador']} />}>
-              <Route path="/cxc" element={<CXC />} />
-              <Route path="/cxp" element={<CXP />} />
-              <Route path="/reportes" element={<Reportes />} />
-            </Route>
-
-            {/* Entregas: Vendedor las solicita, Logística las gestiona */}
-            <Route element={<RoleRoute roles={['Administrador', 'Logistica', 'Vendedor']} />}>
-              <Route path="/entregas" element={<Entregas />} />
-            </Route>
-
-            {/* Inventario */}
-            <Route element={<RoleRoute roles={['Administrador', 'Contador', 'Vendedor', 'Logistica', 'JefeFabrica', 'Bodeguero']} />}>
-              <Route path="/productos" element={<Productos />} />
-            </Route>
-
-            {/* Bodegas: quienes manipulan stock */}
-            <Route element={<RoleRoute roles={['Administrador', 'Contador', 'Logistica', 'Bodeguero', 'JefeFabrica']} />}>
-              <Route path="/bodegas" element={<Bodegas />} />
-            </Route>
-
-            {/* Movimientos: todos los roles logísticos */}
-            <Route element={<RoleRoute roles={['Administrador', 'Contador', 'Vendedor', 'Logistica', 'Bodeguero', 'JefeFabrica']} />}>
-              <Route path="/movimientos" element={<Movimientos />} />
-            </Route>
-
-            {/* Kardex: seguimiento contable y de bodega */}
-            <Route element={<RoleRoute roles={['Administrador', 'Contador', 'Bodeguero', 'JefeFabrica']} />}>
-              <Route path="/kardex" element={<Kardex />} />
-            </Route>
-
-            {/* Producción */}
-            <Route element={<RoleRoute roles={['Administrador', 'JefeFabrica']} />}>
-              <Route path="/produccion/recetas" element={<Recetas />} />
-              <Route path="/produccion/ordenes" element={<OrdenesProduccion />} />
-            </Route>
-
-            {/* Compras: OC solo quienes piden materia prima o tienda */}
-            <Route element={<RoleRoute roles={['Administrador', 'Contador', 'JefeFabrica', 'Bodeguero']} />}>
-              <Route path="/compras" element={<Compras />} />
-              <Route path="/proveedores" element={<Proveedores />} />
-            </Route>
-
-            {/* RRHH */}
-            <Route element={<RoleRoute roles={['Administrador', 'Contador', 'RRHH']} />}>
-              <Route path="/empleados" element={<Empleados />} />
-              <Route path="/nomina" element={<Nomina />} />
-            </Route>
-
-            {/* Sistema */}
-            <Route element={<RoleRoute roles={['Administrador']} />}>
-              <Route path="/usuarios" element={<Usuarios />} />
-              <Route path="/logs"     element={<LogsActividad />} />
-            </Route>
-
-            {/* Configuración — solo Administrador */}
-            <Route element={<RoleRoute roles={['Administrador']} />}>
-              <Route path="/configuracion" element={<Configuracion />} />
-            </Route>
-
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
-
+        {/* Rutas Protegidas */}
+        <Route element={<ProtectedRoute />}>
+          <Route element={<MainLayout />}>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/mensajeria" element={<Mensajeria />} />
+            <Route path="/informes/tablero" element={<MiTablero />} />
+            <Route path="/pos" element={<POS />} />
+            
+            {/* Nuevas Rutas Estilo Odoo */}
+            <Route path="/tpv/sesion" element={<SuSesion />} />
+            <Route path="/contabilidad/facturas-cliente" element={<FacturasCliente />} />
+            <Route path="/informes/ventas-tienda" element={<VentasPorTienda />} />
+            <Route path="/almacen/operaciones" element={<TodasLasOperaciones />} />
+            
+            <Route path="/productos" element={<Productos />} />
+            <Route path="/facturas" element={<Facturas />} />
+            <Route path="/etiquetas" element={<Etiquetas />} />
+            <Route path="/reportes" element={<Reportes />} />
+            <Route path="/configuracion" element={<Configuracion />} />
+            <Route path="/clientes" element={<Clientes />} />
+            <Route path="/cartera" element={<Cartera />} />
+            <Route path="/inventario" element={<Inventario />} />
+            <Route path="/compras" element={<Compras />} />
+            <Route path="*" element={<div className="glass-card m-4"><h1>Página no encontrada</h1></div>} />
           </Route>
         </Route>
-
       </Routes>
-    </AuthProvider>
-  )
+      <ReactQueryDevtools initialIsOpen={false} />
+    </QueryClientProvider>
+  );
 }
+
+export default App;
